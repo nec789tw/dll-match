@@ -1,0 +1,29 @@
+[package]
+name = "dll-match-core"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "Core of 對號 Dll-match: find which DLL is missing or 32/64-bit mismatched when a Windows program won't start"
+repository = "https://github.com/nec789tw/dll-match"
+publish = false
+
+[dependencies]
+serde_json = "1"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Controls",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Globalization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Threading",
+] }

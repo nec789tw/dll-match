@@ -1,0 +1,4 @@
+/target/
+/dist/
+dll-match-results/
+*.zip

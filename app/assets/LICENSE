@@ -1,0 +1,6 @@
+這個資料夾的圖檔（app.ico、header.bmp，以及編譯時嵌進 exe 的同一份圖）不適用 repo 根目錄的 MIT 授權。
+著作權屬於元新電腦 Yuanxintec，保留一切權利；可以怎麼用見 ../../TRADEMARKS.md。
+
+The image files in this folder (app.ico, header.bmp, and the copies embedded in the exe at build time)
+are not covered by the MIT License in the repository root.
+Copyright (c) 2026 元新電腦 Yuanxintec. All rights reserved, except as permitted in ../../TRADEMARKS.md.

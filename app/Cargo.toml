@@ -1,0 +1,16 @@
+[package]
+name = "dll-match"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "對號 Dll-match: find which DLL is missing or 32/64-bit mismatched when a Windows program won't start (0xc000007b)"
+repository = "https://github.com/nec789tw/dll-match"
+publish = false
+
+[dependencies]
+dll-match-core = { path = "../core" }
+serde_json = "1"
+windows-sys = { version = "0.59", features = ["Win32_System_Console"] }
+
+[build-dependencies]
+embed-resource = "3"

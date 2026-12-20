@@ -1,0 +1,5 @@
+# C 執行環境靜態連進 exe：不需要另外裝 VC++ 執行庫（vcruntime140.dll），WinPE 裡也打得開
+# DEPENDENTLOADFLAG 0x800：exe 依賴的系統 DLL 只從 System32 載入（exe 放在「下載」這類資料夾時，同資料夾的假 DLL 不會被載入）
+# Static C runtime (no VC++ redistributable needed, works in WinPE); system DLLs are loaded only from System32.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/DEPENDENTLOADFLAG:0x800"]
