@@ -20,7 +20,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "dll-match"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "dll-match-core",
  "embed-resource",
@@ -30,7 +30,7 @@ dependencies = [
 
 [[package]]
 name = "dll-match-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde_json",
  "windows-sys 0.59.0",

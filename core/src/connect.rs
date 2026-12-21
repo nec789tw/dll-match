@@ -150,9 +150,9 @@ fn codex_installed() -> bool {
 fn read_cfg(p: &Path) -> Result<Option<String>, String> {
     match fs::read(p) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(L!("讀不了 {}：{}", "Can't read {}: {}", p.display(), e)),
+        Err(e) => Err(L!("無法讀取 {}：{}", "Can't read {}: {}", p.display(), e)),
         Ok(b) => String::from_utf8(b).map(|s| Some(s.trim_start_matches('\u{feff}').to_string()))
-            .map_err(|_| L!("{} 不是 UTF-8 編碼，對號看不懂，沒有改它", "{} is not UTF-8, so Dll-match left it unchanged", p.display())),
+            .map_err(|_| L!("{} 不是 UTF-8 編碼，對號無法讀取，未變更", "{} is not UTF-8, so Dll-match left it unchanged", p.display())),
     }
 }
 
@@ -183,11 +183,11 @@ pub fn state(app: App, exe: &str) -> State {
 }
 
 fn not_installed(t: &str) -> String {
-    L!("這台沒有安裝 {}", "{} is not installed on this PC", t)
+    L!("這台電腦未安裝 {}", "{} is not installed on this PC", t)
 }
 
 fn quit_desktop_first() -> String {
-    L!("Claude Desktop 正在執行。請先把它完全結束（右下角系統匣的圖示也要按「結束」），再回來按；開著的時候改，它可能會把設定蓋回去。",
+    L!("Claude Desktop 正在執行。請先把它完全結束（右下角系統匣的圖示也要按「結束」），再回到這裡操作；若在執行中修改，Claude Desktop 可能會覆寫這次的設定。",
        "Claude Desktop is running. Quit it completely first (including its icon in the notification area), then come back; it may overwrite the change while it's open.")
 }
 
@@ -203,16 +203,16 @@ pub fn connect(app: App, exe: &str) -> Result<String, String> {
             let old = read_cfg(&p)?.unwrap_or_default();
             let new = json_set(&old, exe).map_err(|e| bad_json(&p, &e))?;
             write_safely(&p, &keep_newlines(&old, &new))?;
-            Ok(L!("已接上 {0}。打開 {0} 就能用了；在 {0} 的 Settings → Developer 看得到 dll-match。",
+            Ok(L!("已連接 {0}。開啟 {0} 後即可使用；在 {0} 的 Settings → Developer 看得到 dll-match。",
                   "Connected to {0}. Open {0} and it's ready; dll-match shows under Settings → Developer.", t))
         }
         App::ClaudeCode => {
             let cli = claude_cli().ok_or_else(|| not_installed(t))?;
             let _ = run(&cli, &["mcp", "remove", NAME, "--scope", "user"]); // 原本沒有會失敗，沒關係
             run(&cli, &["mcp", "add", "--scope", "user", NAME, "--", exe, "--mcp"])
-                .map_err(|e| L!("{} 沒有接成功（原本如果有接，可能已經拿掉了，可以再按一次「接上」）：{}",
+                .map_err(|e| L!("{} 連接失敗（若先前連接過，原有設定可能已移除；請再試一次）：{}",
                                 "Couldn't connect to {} (a previous entry may have been removed; click \"Connect\" again): {}", t, e))?;
-            Ok(L!("已接上 {0}。重開 {0} 就能用了（可以打 claude mcp list 確認）。", "Connected to {0}. Restart {0} to use it (check with claude mcp list).", t))
+            Ok(L!("已連接 {0}。重新啟動 {0} 後即可使用（可用 claude mcp list 確認）。", "Connected to {0}. Restart {0} to use it (check with claude mcp list).", t))
         }
         App::Codex => {
             let d = codex_dir().ok_or_else(|| L!("找不到使用者資料夾", "Can't find the user folder"))?;
@@ -220,12 +220,12 @@ pub fn connect(app: App, exe: &str) -> Result<String, String> {
             let old = read_cfg(&p)?.unwrap_or_default();
             // 拿掉我們認得的寫法後還看得到 dll-match：有別的寫法（行內表格、點號鍵…），再加會重複，Codex 會讀不了
             if other_form(&toml_remove(&old).unwrap_or_else(|| old.clone())) {
-                return Err(L!("{} 裡已經有別的寫法的 dll-match，對號不敢動它；請用「進階：手動設定」自己改。",
+                return Err(L!("{} 裡已有其他寫法的 dll-match 設定，對號未變更；請用「進階：手動設定」自行修改。",
                               "{} already mentions dll-match in a form Dll-match doesn't recognize, so it was left unchanged; use \"Advanced: manual setup\".", p.display()));
             }
             fs::create_dir_all(&d).map_err(|e| e.to_string())?;
             write_safely(&p, &toml_set(&old, exe))?;
-            Ok(L!("已接上 {0}。重開 {0}（或 VS Code）就能用了。", "Connected to {0}. Restart {0} (or VS Code) to use it.", t))
+            Ok(L!("已連接 {0}。重新啟動 {0}（或 VS Code）後即可使用。", "Connected to {0}. Restart {0} (or VS Code) to use it.", t))
         }
     }
 }
@@ -233,7 +233,7 @@ pub fn connect(app: App, exe: &str) -> Result<String, String> {
 /// 拿掉（只拿掉 dll-match 這一項）
 pub fn disconnect(app: App) -> Result<String, String> {
     let t = app.title();
-    let done = L!("已從 {0} 拿掉對號，重開 {0} 之後就不會再用它。", "Removed from {0}. It stops using Dll-match after {0} restarts.", t);
+    let done = L!("已從 {0} 移除對號，重新啟動 {0} 後生效。", "Removed from {0}. It stops using Dll-match after {0} restarts.", t);
     match app {
         App::ClaudeDesktop => {
             let Some(p) = claude_desktop_config() else { return Ok(done) };
@@ -247,7 +247,7 @@ pub fn disconnect(app: App) -> Result<String, String> {
         }
         App::ClaudeCode => {
             let cli = claude_cli().ok_or_else(|| not_installed(t))?;
-            run(&cli, &["mcp", "remove", NAME, "--scope", "user"]).map_err(|e| L!("{} 沒有拿掉：{}", "Couldn't remove from {}: {}", t, e))?;
+            run(&cli, &["mcp", "remove", NAME, "--scope", "user"]).map_err(|e| L!("{} 移除失敗：{}", "Couldn't remove from {}: {}", t, e))?;
         }
         App::Codex => {
             let Some(p) = codex_dir().map(|d| d.join("config.toml")) else { return Ok(done) };
@@ -260,7 +260,7 @@ pub fn disconnect(app: App) -> Result<String, String> {
 }
 
 fn bad_json(p: &Path, e: &str) -> String {
-    L!("設定檔的格式看不懂，沒有改它：{}（{}）。可以在 Claude Desktop 的 Settings → Developer → Edit Config 打開來看。",
+    L!("無法解析設定檔的格式，未變更：{}（{}）。可以在 Claude Desktop 的 Settings → Developer → Edit Config 開啟檢視。",
        "Couldn't read the settings file, so it was left unchanged: {} ({}). You can open it from Claude Desktop: Settings → Developer → Edit Config.", p.display(), e)
 }
 
@@ -272,7 +272,7 @@ fn write_safely(p: &Path, body: &str) -> Result<(), String> {
         PathBuf::from(s)
     };
     let cant = |q: &Path, e: std::io::Error| {
-        L!("寫不進 {}：{}（檔案可能是唯讀、或正在被別的程式使用）", "Can't write {}: {} (the file may be read-only or in use)", q.display(), e)
+        L!("無法寫入 {}：{}（檔案可能是唯讀、或正在被別的程式使用）", "Can't write {}: {} (the file may be read-only or in use)", q.display(), e)
     };
     let bak = side(".dll-match.bak");
     if p.is_file() && !bak.exists() {

@@ -1,4 +1,4 @@
-//! 視窗：上面橫幅和按鈕；左邊「誰要用誰」的樹狀、右邊全部 DLL 的清單（有問題的紅色、橘色排最上面）；
+//! 視窗：上面橫幅和按鈕；左邊哪個檔案需要哪個 DLL 的樹狀、右邊全部 DLL 的清單（有問題的紅色、橘色排最上面）；
 //! 下面是點到那一項的說明和補法。開源版、店內版共用這一份，差別由 `Gui` 裡的設定和函式決定。
 //! 用 Windows 原生的樹狀（SysTreeView32）和清單（SysListView32）控制項，不加資訊清單（manifest）：WinPE 裡也打得開。
 
@@ -30,9 +30,9 @@ pub struct Gui {
     pub check: Box<dyn Fn(&Path) -> Result<(Report, String, bool), String> + Send + Sync>,
     /// 「開啟結果資料夾」要開哪裡；還沒有結果回 None
     pub open_dir: Box<dyn Fn() -> Option<PathBuf> + Send + Sync>,
-    /// true：查完不自動存，按鈕與選單換成「存結果…」（開源版）；false：自動存、按鈕是「開啟結果資料夾」（店內版）
+    /// true：查完不自動存，按鈕與選單換成「儲存結果…」（開源版）；false：自動存、按鈕是「開啟結果資料夾」（店內版）
     pub save_as: bool,
-    /// true：「接 AI 助手」可以一鍵接上（開源版）；false：只給手動設定（店內版：在客人電腦上不改任何設定）
+    /// true：「連接 AI 助手」可以一鍵接上（開源版）；false：只給手動設定（店內版：在客人電腦上不改任何設定）
     pub ai_connect: bool,
     /// 「關於」的內容；None 就不放這個鈕
     pub about: Option<String>,
@@ -167,8 +167,8 @@ fn status_label(h: &Hit) -> String {
         "ok" => L!("正常", "OK"),
         "missing" => L!("找不到", "Missing"),
         "wrong_arch" => L!("位元不合", "Wrong bitness"),
-        "bad_file" => L!("檔案壞了", "Damaged"),
-        "unreadable" => L!("讀不到", "Unreadable"),
+        "bad_file" => L!("檔案損毀", "Damaged"),
+        "unreadable" => L!("無法讀取", "Unreadable"),
         "api_set" => L!("系統虛擬", "API set"),
         "sxs" => "WinSxS".into(),
         x => x.into(),
@@ -214,7 +214,7 @@ fn detail_text(rep: &Report, i: Option<usize>) -> String {
         let mut s = rep.summary();
         let who = VerInfo { company: rep.company.clone(), product: rep.product.clone(), description: String::new() }.who();
         if !who.is_empty() {
-            s += &L!("\n\n程式檔案寫的：{}", "\n\nProgram file info: {}", who);
+            s += &L!("\n\n程式檔案資訊：{}", "\n\nProgram file info: {}", who);
         }
         return s;
     };
@@ -239,17 +239,17 @@ fn detail_text(rep: &Report, i: Option<usize>) -> String {
     } else if !h.note.is_empty() {
         l.push(h.note.clone());
     } else {
-        l.push(L!("正常：找得到，位元也對。", "OK: found, and the bitness matches."));
+        l.push(L!("正常：檔案存在，位元相符。", "OK: found, and the bitness matches."));
     }
     l.push(String::new());
-    l.push(L!("誰要用：{}{}", "Needed by: {}{}", h.by,
+    l.push(L!("需要它的檔案：{}{}", "Needed by: {}{}", h.by,
               if h.delay { L!("（延遲載入：用到那個功能才載入）", " (delay-loaded: only loaded when that feature is used)") } else { String::new() }));
     if h.path.is_empty() {
         if h.status == "missing" {
-            l.push(L!("在哪裡：照 Windows 找 DLL 的順序都找過了，找不到", "Where: not found anywhere in Windows' DLL search order"));
+            l.push(L!("檔案位置：依 Windows 搜尋 DLL 的順序都找過，沒有找到", "Where: not found anywhere in Windows' DLL search order"));
         }
     } else {
-        l.push(L!("在哪裡：{}　{}", "Where: {}  {}", place_name(h.place), h.path));
+        l.push(L!("檔案位置：{}　{}", "Where: {}  {}", place_name(h.place), h.path));
         if h.machine != 0 {
             l.push(L!("位元：{}；程式是 {}", "Bitness: {}; the program is {}", arch_name(h.machine), rep.arch()));
         }
@@ -259,7 +259,7 @@ fn detail_text(rep: &Report, i: Option<usize>) -> String {
             VerInfo { company: h.company.clone(), product: h.product.clone(), description: String::new() }.who()
         };
         if !who.is_empty() && h.extra.is_empty() {
-            l.push(L!("檔案寫的：{}", "File info: {}", who));
+            l.push(L!("檔案資訊：{}", "File info: {}", who));
         }
     }
     l.join("\n")
@@ -490,7 +490,7 @@ unsafe fn on_done() {
     }
     if reps.is_empty() {
         STATUS_COLOR.with(|c| c.set(0x0020_20C0));
-        set_text(u.status, &L!("沒辦法檢查", "Couldn't check"));
+        set_text(u.status, &L!("無法檢查", "Couldn't check"));
         REP.with(|r| r.borrow_mut().clear());
         SendMessageW(h(u.list), LVM_DELETEALLITEMS, 0, 0);
         SendMessageW(h(u.tree), TVM_DELETEITEM, 0, TVI_ROOT as LPARAM);
@@ -502,11 +502,11 @@ unsafe fn on_done() {
     let head = if reps.len() == 1 {
         let (n, minor) = (reps[0].problems.len(), reps[0].minor.len());
         let s = if n == 0 && reps[0].imports_empty() {
-            L!("沒查到：看不到這支程式要哪些 DLL（見下方說明）", "Not checked: this program doesn't show which DLLs it needs (see below)")
+            L!("無法檢查：看不到這支程式需要哪些 DLL（見下方說明）", "Not checked: this program doesn't show which DLLs it needs (see below)")
         } else if n == 0 {
             L!("沒找到缺檔或位元不合的 DLL", "No missing or mismatched DLLs found")
         } else {
-            L!("找到 {} 個問題（紅色、橘色的那幾個，點一下看怎麼修）", "Found {} problem(s). Click a red or orange one to see the fix", n)
+            L!("找到 {} 個問題（點選紅色或橘色的項目，看怎麼修）", "Found {} problem(s). Click a red or orange one to see the fix", n)
         };
         if minor > 0 { s + &L!("；另有 {} 個次要", "; {} minor", minor) } else { s }
     } else {
@@ -514,25 +514,25 @@ unsafe fn on_done() {
         if bad == 0 {
             L!("{}：查了 {} 支程式，都沒找到缺檔或位元不合的 DLL", "{}: checked {} programs, no missing or mismatched DLLs", g, reps.len())
         } else {
-            L!("{}：查了 {} 支程式，{} 支有問題（左邊紅色叉叉的，點一下看）", "{}: checked {} programs, {} with problems (red on the left; click to see)", g, reps.len(), bad)
+            L!("{}：查了 {} 支程式，{} 支有問題（點選左邊標紅的項目查看）", "{}: checked {} programs, {} with problems (red on the left; click to see)", g, reps.len(), bad)
         }
     };
     let gray = reps.len() == 1 && bad == 0 && reps[0].imports_empty();
     STATUS_COLOR.with(|c| c.set(if gray { 0x0070_7070 } else if bad == 0 { 0x0000_8000 } else { 0x0020_20C0 }));
     set_text(u.status, &head);
-    // 存成功幾份另外算（存不了的不算進「已存」）
+    // 存成功幾份另外算（存不了的不算進「已儲存」）
     let ok: Vec<&String> = saved.iter().filter(|(_, f)| !f).map(|(s, _)| s).collect();
     let mut out = if cfg().save_as || saved.len() == 1 || ok.is_empty() {
         saved.last().map(|(s, _)| s.clone()).unwrap_or_default()
     } else {
-        let mut s = L!("已存 {} 份結果（每支程式一份），最後一份：{}", "Saved {} reports (one per program); last: {}", ok.len(), ok.last().map(|s| s.as_str()).unwrap_or(""));
+        let mut s = L!("已儲存 {} 份結果（每支程式一份），最後一份：{}", "Saved {} reports (one per program); last: {}", ok.len(), ok.last().map(|s| s.as_str()).unwrap_or(""));
         if ok.len() < saved.len() {
-            s += &L!("；{} 份沒存", "; {} not saved", saved.len() - ok.len());
+            s += &L!("；{} 份未儲存", "; {} not saved", saved.len() - ok.len());
         }
         s
     };
     if !errs.is_empty() {
-        out += &L!("；{} 支沒辦法查：{}", "; {} couldn't be checked: {}", errs.len(), errs.join("；"));
+        out += &L!("；{} 支無法檢查：{}", "; {} couldn't be checked: {}", errs.len(), errs.join("；"));
     }
     OUT_RED.with(|c| c.set(red));
     set_text(u.out, &out);
@@ -564,7 +564,7 @@ unsafe fn on_steam() {
     if games.is_empty() {
         // 寫在狀態列：不蓋掉最下面那行（PE 不能存檔的紅字警告）
         STATUS_COLOR.with(|c| c.set(0x0020_20C0));
-        set_text(u.status, &L!("這台找不到 Steam 的遊戲庫（沒裝 Steam，或在 PE 裡：請用「選擇程式」）",
+        set_text(u.status, &L!("這台找不到 Steam 的遊戲庫（未安裝 Steam，或在 PE 裡：請用「選擇程式」）",
                                "No Steam library on this PC (no Steam, or WinPE): use \"Choose program\""));
         InvalidateRect(h(u.status), null(), 1);
         return;
@@ -575,7 +575,7 @@ unsafe fn on_steam() {
     start(Job::Game(g.name, g.dir));
 }
 
-// ---------------------------------------------------------------- 小對話框（Steam 遊戲清單、接 AI 助手、關於）
+// ---------------------------------------------------------------- 小對話框（Steam 遊戲清單、連接 AI 助手、關於）
 
 const DLG_OK: i32 = 201;
 const DLG_LIST: i32 = 202;
@@ -583,7 +583,7 @@ const DLG_COPY1: i32 = 203;
 const DLG_COPY2: i32 = 204;
 const DLG_COPY3: i32 = 205;
 const DLG_SITE: i32 = 206;
-const DLG_APP0: i32 = 207; // 「接 AI 助手」三列的按鈕：207～209
+const DLG_APP0: i32 = 207; // 「連接 AI 助手」三列的按鈕：207～209
 const DLG_ADV: i32 = 210;
 const LBN_DBLCLK: u32 = 2;
 
@@ -595,7 +595,7 @@ struct Dlg {
     note: isize,
     focus: isize, // 開出來之後鍵盤焦點放哪
     copies: [String; 3],
-    rows: [(isize, isize); 3],            // 「接 AI 助手」每一列的（狀態字, 按鈕）
+    rows: [(isize, isize); 3],            // 「連接 AI 助手」每一列的（狀態字, 按鈕）
     states: Vec<crate::connect::State>,  // 每一列現在的狀態（按鈕要接上還是拿掉）
     adv: bool,                           // 按了「進階」：關掉這個視窗後開手動設定
     close: isize,                        // 「關閉」按鈕（按完某一列、那列停用時焦點放這裡）
@@ -658,7 +658,7 @@ unsafe extern "system" fn dlg_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                 DLG_COPY1 | DLG_COPY2 | DLG_COPY3 => {
                     let (t, note) = DLG.with(|d| (d.borrow().copies[(id - DLG_COPY1) as usize].clone(), d.borrow().note));
                     let ok = copy_text(hwnd, &t);
-                    set_text(note, &if ok { L!("已複製，貼上就好", "Copied") } else { L!("複製失敗，請直接選取上面的文字複製", "Couldn't copy; select the text above and copy it") });
+                    set_text(note, &if ok { L!("已複製到剪貼簿", "Copied") } else { L!("複製失敗，請直接選取上面的文字複製", "Couldn't copy; select the text above and copy it") });
                 }
                 _ => {}
             }
@@ -761,7 +761,7 @@ unsafe fn pick_dialog(names: &[String]) -> Option<usize> {
     let k = ui().k;
     let s = |v: i32| (v as f32 * k) as i32;
     modal(&L!("從 Steam 遊戲庫選", "Choose from Steam library"), 460, 520, |dlg, cw, ch| {
-        dlg_child(dlg, "STATIC", &L!("選那個打不開的遊戲（點兩下，或按「查這個遊戲」）：", "Pick the game that won't start (double-click, or click \"Check this game\"):"),
+        dlg_child(dlg, "STATIC", &L!("選那個打不開的遊戲（點兩下，或按「檢查這個遊戲」）：", "Pick the game that won't start (double-click, or click \"Check this game\"):"),
                   SS_NOPREFIX, 0, (s(12), s(10), cw - s(24), s(22)), 0);
         let list = dlg_child(dlg, "LISTBOX", "", WS_TABSTOP | WS_VSCROLL | 1 /* LBS_NOTIFY */, WS_EX_CLIENTEDGE,
                              (s(12), s(36), cw - s(24), ch - s(36) - s(56)), DLG_LIST);
@@ -769,7 +769,7 @@ unsafe fn pick_dialog(names: &[String]) -> Option<usize> {
             SendMessageW(h(list), LB_ADDSTRING, 0, w(n).as_ptr() as LPARAM);
         }
         SendMessageW(h(list), LB_SETCURSEL, 0, 0);
-        dlg_child(dlg, "BUTTON", &L!("查這個遊戲", "Check this game"), WS_TABSTOP | BS_DEFPUSHBUTTON as u32, 0,
+        dlg_child(dlg, "BUTTON", &L!("檢查這個遊戲", "Check this game"), WS_TABSTOP | BS_DEFPUSHBUTTON as u32, 0,
                   (cw - s(12) - s(110) - s(8) - s(150), ch - s(46), s(150), s(34)), DLG_OK);
         dlg_child(dlg, "BUTTON", &L!("取消", "Cancel"), WS_TABSTOP, 0, (cw - s(12) - s(110), ch - s(46), s(110), s(34)), 2);
         DLG.with(|d| {
@@ -780,7 +780,7 @@ unsafe fn pick_dialog(names: &[String]) -> Option<usize> {
     })
 }
 
-/// 「說明 → 接 AI 助手」的內容：(說明, [Claude Code 指令, Codex 指令, JSON 設定])，路徑用本工具實際的位置
+/// 「說明 → 連接 AI 助手」的內容：(說明, [Claude Code 指令, Codex 指令, JSON 設定])，路徑用本工具實際的位置
 fn mcp_help() -> (String, [String; 3]) {
     let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "dll-match.exe".into());
     let q = serde_json::Value::from(exe.as_str()); // JSON 字串的跳脫寫法 TOML 也通用
@@ -806,13 +806,13 @@ AI 會自己叫對號檢查，再用白話告訴你缺什麼、怎麼補。對�
 2. Codex（OpenAI；命令列和 VS Code 擴充共用設定）：在 PowerShell 貼上這一行（按「複製 Codex 指令」）：
 {1}
 　用「命令提示字元」的話，一樣把 '--' 改成 --。
-　或是改成在 %USERPROFILE%\\.codex\\config.toml 的最後面加入這段（跟上面的指令二選一，兩個都做會重複、Codex 讀不了設定）：
+　或是改成在 %USERPROFILE%\\.codex\\config.toml 的最後面加入這段（跟上面的指令二選一，兩個都做會重複、Codex 會無法讀取設定）：
 {2}
 
 3. Claude Desktop 或其他支援 MCP 的 AI 程式：在它的 MCP 伺服器設定加入這段（按「複製 JSON 設定」）：
 {3}
 
-4. 重開那個 AI 程式，看到 dll-match 的工具就可以用了（Codex 可以用 codex mcp list 確認）。",
+4. 重新啟動那個 AI 程式，看到 dll-match 的工具就可以用了（Codex 可以用 codex mcp list 確認）。",
                   "What this is
 AI assistants such as Claude Code, Codex and Claude Desktop can call Dll-match directly, without this window. Once set up, ask the AI:
   - \"Why won't D:\\Games\\XXX\\game.exe start?\"
@@ -839,23 +839,23 @@ Put this tool in a permanent place first (for example C:\\Tools\\); if you move 
     (text, [cmd, codex, json])
 }
 
-/// 「說明 → 接 AI 助手」：找這台裝了哪些 AI 程式，一鍵接上／拿掉；複製指令的手動設定放在「進階」
+/// 「說明 → 連接 AI 助手」：找這台裝了哪些 AI 程式，一鍵接上／拿掉；複製指令的手動設定放在「進階」
 unsafe fn on_mcp() {
     DLG.with(|d| *d.borrow_mut() = Dlg::default());
     let k = ui().k;
     let s = |v: i32| (v as f32 * k) as i32;
     let dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.display().to_string())).unwrap_or_default();
-    modal(&L!("接 AI 助手", "Use with AI assistants"), 660, 500, |dlg, cw, ch| {
-        let intro = L!("讓 Claude、Codex 這類 AI 程式直接用對號幫你查。按「接上」之後，跟 AI 說「幫我查 D:\\Games\\XXX\\game.exe 為什麼打不開」，它會自己叫對號檢查，再用白話告訴你缺什麼、怎麼補。檢查程式時對號只讀檔案，不會執行那支程式。",
+    modal(&L!("連接 AI 助手", "Use with AI assistants"), 660, 500, |dlg, cw, ch| {
+        let intro = L!("讓 Claude、Codex 這類 AI 程式直接用對號幫你查。按「連接」之後，跟 AI 說「幫我查 D:\\Games\\XXX\\game.exe 為什麼打不開」，它會自己叫對號檢查，再用白話告訴你缺什麼、怎麼補。檢查程式時對號只讀檔案，不會執行那支程式。",
                        "Let AI apps such as Claude and Codex use Dll-match for you. After you click \"Connect\", ask the AI \"Why won't D:\\Games\\XXX\\game.exe start?\" and it runs Dll-match itself, then explains in plain words what is missing and how to fix it. When checking, Dll-match only reads files and never runs the program.");
         dlg_child(dlg, "STATIC", &intro, SS_NOPREFIX, 0, (s(12), s(12), cw - s(24), s(86)), 0);
         let tmp = std::env::temp_dir().to_string_lossy().to_lowercase();
         let place = if !tmp.is_empty() && dir.to_lowercase().starts_with(tmp.trim_end_matches('\\')) {
             // 從壓縮檔直接打開：檔案總管把它解到暫存資料夾，之後會被清掉，接上的路徑就斷了
-            L!("對號現在在暫存資料夾裡（可能是直接從壓縮檔打開的）：{}\n請先把它解壓縮到固定的位置（例如 C:\\Tools），從那裡打開再接上。",
+            L!("對號目前在暫存資料夾裡（可能是直接從壓縮檔開啟的）：{}\n請先解壓縮到固定的位置（例如 C:\\Tools），從那裡開啟後再連接。",
                "Dll-match is running from a temporary folder (probably straight from the zip): {}\nExtract it to a permanent place first (for example C:\\Tools), open it from there, then connect.", dir)
         } else {
-            L!("對號現在放在：{}\n接上之後別搬走它；搬了就回來按一次「改接這一支」。",
+            L!("對號目前的位置：{}\n連接後請不要移動對號；若已移動，請回到這裡按「改用這一份」。",
                "Dll-match is in: {}\nDon't move it after connecting; if you do, come back and click \"Use this copy\".", dir)
         };
         dlg_child(dlg, "STATIC", &place, SS_NOPREFIX, 0, (s(12), s(104), cw - s(24), s(46)), 0);
@@ -897,11 +897,11 @@ fn ai_refresh() {
     let rows = DLG.with(|d| d.borrow().rows);
     for (st, &(lbl, btn)) in states.iter().zip(rows.iter()) {
         let (t, b) = match st {
-            State::Missing => (L!("這台沒有安裝", "Not installed on this PC"), L!("接上", "Connect")),
-            State::Off => (L!("還沒接上", "Not connected"), L!("接上", "Connect")),
-            State::On => (L!("已接上", "Connected"), L!("拿掉", "Remove")),
-            State::Elsewhere(_) => (L!("接的是另一個位置的對號", "Connected to a copy in another folder"), L!("改接這一支", "Use this copy")),
-            State::Unreadable => (L!("設定檔看不懂，不會去改它（請用「進階」）", "Can't read its settings; left alone (use Advanced)"), L!("接上", "Connect")),
+            State::Missing => (L!("未安裝", "Not installed on this PC"), L!("連接", "Connect")),
+            State::Off => (L!("未連接", "Not connected"), L!("連接", "Connect")),
+            State::On => (L!("已連接", "Connected"), L!("移除", "Remove")),
+            State::Elsewhere(_) => (L!("已連接到其他位置的對號", "Connected to a copy in another folder"), L!("改用這一份", "Use this copy")),
+            State::Unreadable => (L!("無法讀取設定檔，不會變更（請用「進階」）", "Can't read its settings; left alone (use Advanced)"), L!("連接", "Connect")),
         };
         set_text(lbl, &t);
         set_text(btn, &b);
@@ -910,11 +910,11 @@ fn ai_refresh() {
     DLG.with(|d| d.borrow_mut().states = states);
 }
 
-/// 按某一列的按鈕：已接上就拿掉，否則接上（或改接這一支）
+/// 按某一列的按鈕：已連接就移除，否則連接（或改用這一份）
 unsafe fn on_ai_button(i: usize) {
     use crate::connect::{connect, disconnect, State, APPS};
     let Some(st) = DLG.with(|d| d.borrow().states.get(i).cloned()) else { return };
-    // 連點兩下的第二下（寫檔很快，第一下做完按鈕已經變成「拿掉」）：剛做完不到一個雙擊時間就不理
+    // 連點兩下的第二下（寫檔很快，第一下做完按鈕已經變成「移除」）：剛做完不到一個雙擊時間就不理
     let since = windows_sys::Win32::System::SystemInformation::GetTickCount().wrapping_sub(DLG.with(|d| d.borrow().done_at));
     if DLG.with(|d| d.borrow().done_at) != 0 && since < GetDoubleClickTime() + 100 {
         return;
@@ -960,7 +960,7 @@ unsafe fn open_site(owner: HWND) {
     let r = ShellExecuteW(owner, w("open").as_ptr(), w(SHOP_URL).as_ptr(), null(), null(), SW_SHOWNORMAL);
     if (r as isize) <= 32 {
         let back = GetFocus(); // 提示框關掉後焦點放回原來的按鈕
-        let t = L!("這台電腦沒有設定預設瀏覽器，開不了網頁。\n請自己開瀏覽器輸入：{}\n（按 Ctrl+C 可以複製這段文字）",
+        let t = L!("這台電腦沒有設定預設瀏覽器，無法開啟網頁。\n請自行開啟瀏覽器並輸入：{}\n（按 Ctrl+C 可以複製這段文字）",
                    "No default web browser is set up on this PC.\nOpen a browser and go to: {}\n(Press Ctrl+C to copy this text.)", SHOP_URL);
         MessageBoxW(owner, w(&t).as_ptr(), w(&L!("元新電腦官網", "Yuanxintec website")).as_ptr(), MB_OK | MB_ICONINFORMATION);
         if !back.is_null() {
@@ -979,17 +979,17 @@ unsafe fn on_about(text: &str) {
                           (s(12), s(12), cw - s(24), ch - s(12) - s(62)), 0);
         set_text(e, text);
         let by = ch - s(46);
-        dlg_child(dlg, "BUTTON", &L!("開元新電腦官網", "Open Yuanxintec website"), WS_TABSTOP, 0, (s(12), by, s(220), s(34)), DLG_SITE);
+        dlg_child(dlg, "BUTTON", &L!("開啟元新電腦官網", "Open Yuanxintec website"), WS_TABSTOP, 0, (s(12), by, s(220), s(34)), DLG_SITE);
         let close = dlg_child(dlg, "BUTTON", &L!("關閉", "Close"), WS_TABSTOP | BS_DEFPUSHBUTTON as u32, 0, (cw - s(12) - s(110), by, s(110), s(34)), 2);
         DLG.with(|d| d.borrow_mut().focus = close); // 焦點放「關閉」：Enter 就關，文字也不會整段被選起來
     });
 }
 
-/// 「存結果…」（開源版）：一份就存成選的檔名；好幾份（Steam 遊戲）就都存進選的資料夾
+/// 「儲存結果…」（開源版）：一份就存成選的檔名；好幾份（Steam 遊戲）就都存進選的資料夾
 unsafe fn on_save() {
     let u = ui();
     if shared(|s| s.busy) {
-        set_text(u.out, &L!("還在檢查，查完再存", "Still checking; save when it's done"));
+        set_text(u.out, &L!("檢查中，完成後才能儲存", "Still checking; save when it's done"));
         return;
     }
     let (n, name) = REP.with(|r| {
@@ -998,42 +998,42 @@ unsafe fn on_save() {
     });
     let Some(name) = name else {
         STATUS_COLOR.with(|c| c.set(0));
-        set_text(u.status, &L!("還沒有結果可以存，先選一支程式", "Nothing to save yet. Choose a program first."));
+        set_text(u.status, &L!("尚無結果可以儲存，請先選擇程式", "Nothing to save yet. Choose a program first."));
         return;
     };
     let Some(mut p) = crate::ask_save(u.win, &name, n) else { return };
     if !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("txt")) {
         // 打成 xxx.json 存成 xxx.txt＋xxx.json；其他副檔名就再接 .txt。換了名字，對話框沒問過的覆蓋要再問一次
         p = if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) { p.with_extension("txt") } else { PathBuf::from(format!("{}.txt", p.display())) };
-        let ask = L!("{} 已經有了，要蓋掉嗎？", "{} already exists. Replace it?", p.display());
-        if p.exists() && MessageBoxW(h(u.win), w(&ask).as_ptr(), w(&L!("存結果", "Save results")).as_ptr(), MB_YESNO | MB_ICONWARNING) != IDYES {
+        let ask = L!("{} 已存在，要取代嗎？", "{} already exists. Replace it?", p.display());
+        if p.exists() && MessageBoxW(h(u.win), w(&ask).as_ptr(), w(&L!("儲存結果", "Save results")).as_ptr(), MB_YESNO | MB_ICONWARNING) != IDYES {
             return;
         }
     }
     let r: Result<String, String> = REP.with(|reps| {
         let reps = reps.borrow();
         if reps.len() == 1 {
-            crate::save_as(&reps[0], &p).map(|t| L!("已存：{}（旁邊還有一份同名的 .json）", "Saved: {} (plus a .json with the same name)", t.display()))
+            crate::save_as(&reps[0], &p).map(|t| L!("已儲存：{}（同資料夾另有一份同名的 .json）", "Saved: {} (plus a .json with the same name)", t.display()))
         } else {
             let dir = p.parent().map(Path::to_path_buf).unwrap_or_default();
             reps.iter().try_for_each(|rep| crate::save(rep, &dir).map(|_| ()))
-                .map(|_| L!("已存 {} 份到：{}", "Saved {} reports to: {}", reps.len(), dir.display()))
+                .map(|_| L!("已儲存 {} 份到：{}", "Saved {} reports to: {}", reps.len(), dir.display()))
         }
     });
-    set_text(u.out, &r.unwrap_or_else(|e| L!("沒存成：{}", "Not saved: {}", e)));
+    set_text(u.out, &r.unwrap_or_else(|e| L!("儲存失敗：{}", "Not saved: {}", e)));
 }
 
 fn on_open() {
     let u = ui();
     let Some(d) = (cfg().open_dir)() else {
         STATUS_COLOR.with(|c| c.set(0));
-        set_text(u.status, &L!("還沒有存過結果", "No results saved yet")); // 不蓋掉最下面那行（PE 不能存檔的紅字警告）
+        set_text(u.status, &L!("尚未儲存過結果", "No results saved yet")); // 不蓋掉最下面那行（PE 不能存檔的紅字警告）
         return;
     };
     let p = d.display().to_string();
     let r = unsafe { ShellExecuteW(null_mut(), w("open").as_ptr(), w(&p).as_ptr(), null(), null(), SW_SHOWNORMAL) };
     if (r as isize) <= 32 {
-        set_text(u.out, &L!("開不了檔案總管，結果在：{}", "Couldn't open File Explorer. Results are in: {}", p));
+        set_text(u.out, &L!("無法開啟檔案總管，結果位於：{}", "Couldn't open File Explorer. Results are in: {}", p));
     }
 }
 
@@ -1257,7 +1257,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             0
         }
         WM_READY => {
-            // 已經查過了就不蓋掉「已存：…」那行（命令列帶程式開窗時，背景確認可能比檢查晚完成）
+            // 已經查過了就不蓋掉「已儲存：…」那行（命令列帶程式開窗時，背景確認可能比檢查晚完成）
             if let Some((t, red)) = shared(|s| s.ready.take()).filter(|_| REP.with(|r| r.borrow().is_empty())) {
                 OUT_RED.with(|c| c.set(red));
                 set_text(ui().out, &t);
@@ -1315,7 +1315,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
         }
         WM_CLOSE => {
-            let ask = L!("還在檢查中，確定要結束？（結果可能沒存完）", "Still checking. Quit anyway? (Results may not be saved.)");
+            let ask = L!("仍在檢查中，確定要結束嗎？（檢查結果可能不完整或未儲存）", "Still checking. Quit anyway? (Results may not be saved.)");
             if !shared(|s| s.busy) || MessageBoxW(hwnd, w(&ask).as_ptr(), w("對號 Dll-match").as_ptr(), MB_YESNO | MB_ICONWARNING) == IDYES {
                 DestroyWindow(hwnd);
             }
@@ -1379,7 +1379,7 @@ pub fn run(g: Gui) {
         item(file_m, MF_STRING, ID_PICK, &L!("選擇程式(&O)…\tCtrl+O", "&Open program…\tCtrl+O"));
         item(file_m, MF_STRING, ID_STEAM, &L!("從 Steam 遊戲庫選(&S)…", "Choose from &Steam library…"));
         if save_as {
-            item(file_m, MF_STRING, ID_OPEN, &L!("存結果(&A)…\tCtrl+S", "S&ave results…\tCtrl+S"));
+            item(file_m, MF_STRING, ID_OPEN, &L!("儲存結果(&A)…\tCtrl+S", "S&ave results…\tCtrl+S"));
         } else {
             item(file_m, MF_STRING, ID_OPEN, &L!("開啟結果資料夾(&R)", "Open &results folder"));
         }
@@ -1393,7 +1393,7 @@ pub fn run(g: Gui) {
             AppendMenuW(bar, MF_POPUP, lang_m as usize, w(&L!("語言(&L)", "&Language")).as_ptr());
         }
         let help_m = CreatePopupMenu();
-        item(help_m, MF_STRING, ID_MCP, &L!("接 AI 助手（MCP）(&M)…", "Use with AI assistants (&MCP)…"));
+        item(help_m, MF_STRING, ID_MCP, &L!("連接 AI 助手（MCP）(&M)…", "Use with AI assistants (&MCP)…"));
         AppendMenuW(help_m, MF_SEPARATOR, 0, null());
         item(help_m, MF_STRING, ID_SITE, &L!("元新電腦官網(&W)", "Yuanxintec &website"));
         if has_about {
@@ -1423,7 +1423,7 @@ pub fn run(g: Gui) {
             win: win as isize,
             pick: ctl("BUTTON", &L!("選擇程式…", "Choose program…"), WS_TABSTOP | BS_DEFPUSHBUTTON as u32, 0, ID_PICK, f_big),
             steam: btn(L!("從 Steam 選…", "From Steam…"), ID_STEAM, f_norm),
-            open: btn(if save_as { L!("存結果…", "Save results…") } else { L!("開啟結果資料夾", "Open results folder") }, ID_OPEN, f_norm),
+            open: btn(if save_as { L!("儲存結果…", "Save results…") } else { L!("開啟結果資料夾", "Open results folder") }, ID_OPEN, f_norm),
             font: f_norm as isize,
             status: ctl("STATIC", &L!("選一支打不開的程式（.exe），或直接把它拖到這個視窗上", "Choose the program that won't start (.exe), or drop it on this window"),
                         SS_NOPREFIX | SS_ENDELLIPSIS, 0, 0, f_norm),
@@ -1445,8 +1445,8 @@ pub fn run(g: Gui) {
         let il = icons(GetSystemMetrics(SM_CXSMICON));
         SendMessageW(list, LVM_SETIMAGELIST, LVSIL_SMALL as WPARAM, il);
         SendMessageW(tree, TVM_SETIMAGELIST, TVSIL_NORMAL as WPARAM, il);
-        let cols = [(L!("狀態", "Status"), 120), (L!("DLL", "DLL"), 190), (L!("位元", "Bitness"), 130), (L!("在哪裡", "Found in"), 150),
-                    (L!("誰要用", "Needed by"), 170), (L!("完整路徑", "Full path"), 420)];
+        let cols = [(L!("狀態", "Status"), 120), (L!("DLL", "DLL"), 155), (L!("位元", "Bitness"), 120), (L!("檔案位置", "Found in"), 150),
+                    (L!("需要它的檔案", "Needed by"), 170), (L!("完整路徑", "Full path"), 420)];
         for (i, (name, wd)) in cols.iter().enumerate() {
             let mut t = w(name);
             let mut c: LVCOLUMNW = std::mem::zeroed();
@@ -1457,7 +1457,7 @@ pub fn run(g: Gui) {
         }
         set_text(u.detail, &L!("程式打不開（跳 0xc000007b、「找不到 xxx.dll」、「不是有效的應用程式」）時用：
 1. 按「選擇程式…」選那支打不開的 .exe（或從檔案總管拖進這個視窗）；Steam 的遊戲可以按「從 Steam 選…」直接選遊戲名稱。
-2. 左邊看「誰要用誰」，右邊是全部 DLL：紅色是位元不合或壞了、橘色是找不到。點一下，這裡會寫怎麼修。
+2. 左邊看哪個檔案需要哪個 DLL，右邊是全部 DLL：紅色是位元不合或檔案損毀、橘色是找不到。點一下，這裡會寫怎麼修。
 3. {}
 
 只讀檔案，不會執行那支程式，也不改任何東西。",
@@ -1468,7 +1468,7 @@ pub fn run(g: Gui) {
 
 Read-only: the program is not run and nothing is changed.",
                                if save_as {
-                                   L!("查完不會自動存檔；要留下來就按「存結果…」（Ctrl+S），存成文字檔和 JSON，可以拿給技術人員或 AI 看。",
+                                   L!("檢查完不會自動存檔；需要保留請按「儲存結果…」（Ctrl+S），存成文字檔和 JSON，可以拿給技術人員或 AI 看。",
                                       "Results aren't saved automatically. To keep them, click \"Save results…\" (Ctrl+S) for a text file and JSON you can hand to a technician or an AI.")
                                } else {
                                    L!("結果也存成文字檔和 JSON，可以拿給技術人員或 AI 看。", "Results are also saved as a text file and JSON you can hand to a technician or an AI.")

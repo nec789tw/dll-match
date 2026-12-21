@@ -1,5 +1,5 @@
 //! 對號 Dll-match：程式打不開（0xc000007b、「找不到 xxx.dll」）時，選那支程式，查它要的 DLL 哪個找不到、哪個 32／64 位元對不上。
-//! 只讀檔案，不執行那支程式、不改任何東西。視窗查完不自動存檔，按「存結果…」才存；命令列的結果存在本工具旁的 dll-match-results（文字檔＋JSON）。
+//! 只讀檔案，不執行那支程式、不改任何東西。視窗查完不自動存檔，按「儲存結果…」才存；命令列的結果存在本工具旁的 dll-match-results（文字檔＋JSON）。
 //! 畫面照 Windows 介面語言用中文或英文，選單「語言」或命令列 --lang en|zh 可以換。
 //! 命令列：dll-match.exe --check <程式> [--windows <磁碟或 Windows 資料夾>] [--out <資料夾>]   不開視窗，印一行 JSON
 //!         dll-match.exe --mcp   當 MCP 伺服器（stdio），給 Claude Code、Codex、Claude Desktop 這類 AI agent 呼叫
@@ -27,7 +27,7 @@ fn usage() -> String {
   dll-match.exe --check-steam <遊戲名稱或 appid> [--out <資料夾>]
                                     查那個 Steam 遊戲資料夾裡的全部程式，每支存一份，印一行 JSON
   --lang en|zh                      指定語言（預設照 Windows 介面語言）
-結束碼：0 沒找到問題、1 有問題、2 沒做完（檢查不了、存不了檔、看不到程式要哪些 DLL）
+結束碼：0 沒找到問題、1 有問題、2 未完成（無法檢查、無法存檔、看不到程式需要哪些 DLL）
 這是視窗程式：在 cmd 要拿結束碼用 start /wait dll-match.exe --check …；PowerShell 用 Start-Process -Wait -PassThru",
        "對號 Dll-match: find which DLL is missing or 32/64-bit mismatched when a program won't start
 Usage:
@@ -217,14 +217,14 @@ fn main() {
     if let Some(p) = check {
         std::process::exit(cli(&p, windows.as_deref(), out.as_deref()));
     }
-    // 視窗查完不自動存檔（使用者說要存才存）；按「存結果…」才存到他選的地方
+    // 視窗查完不自動存檔（使用者說要存才存）；按「儲存結果…」才存到他選的地方
     let (win2, win3) = (windows.clone(), windows.clone());
     gui::run(gui::Gui {
         title: L!("對號 Dll-match v{}｜程式打不開時查缺哪個 DLL", "對號 Dll-match v{} | Why won't this program start?", VER),
-        out_line: L!("查完不會自動存檔；要留下來就按「存結果…」（Ctrl+S）", "Results aren't saved automatically. To keep them, click \"Save results…\" (Ctrl+S)."),
+        out_line: L!("檢查完不會自動存檔；需要保留請按「儲存結果…」（Ctrl+S）", "Results aren't saved automatically. To keep them, click \"Save results…\" (Ctrl+S)."),
         check: Box::new(move |exe| {
             let rep = inspect(exe, win2.as_deref())?;
-            Ok((rep, L!("沒有存檔；要留下來就按「存結果…」（Ctrl+S）", "Not saved. To keep it, click \"Save results…\" (Ctrl+S)."), false))
+            Ok((rep, L!("未存檔；需要保留請按「儲存結果…」（Ctrl+S）", "Not saved. To keep it, click \"Save results…\" (Ctrl+S)."), false))
         }),
         open_dir: Box::new(|| None),
         save_as: true,

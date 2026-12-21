@@ -2,12 +2,12 @@
 
 [English](#english)
 
-Windows 程式打不開，跳出 0xc000007b、「找不到 xxx.dll」或「不是有效的應用程式」時，選那支程式，對號 Dll-match 會列出它要的 DLL 哪個找不到、哪個 32／64 位元對不上、哪個檔案壞了，並說明各自該怎麼補（例如該裝哪個 Visual C++ 可轉散發套件）。
+Windows 程式打不開，跳出 0xc000007b、「找不到 xxx.dll」或「不是有效的應用程式」時，選那支程式，對號 Dll-match 會列出它要的 DLL 哪個找不到、哪個 32／64 位元對不上、哪個檔案損毀，並說明各自該怎麼補（例如該裝哪個 Visual C++ 可轉散發套件）。
 
 - 只讀檔案：只讀程式和 DLL 的標頭與匯入表，不執行那支程式、不載入任何 DLL、不改任何東西，也不用系統管理員權限。
 - 單一個 exe，不用安裝，也不用另外裝 VC++ 執行庫；WinPE 裡也能用。
 - 畫面跟著 Windows 介面語言顯示中文或英文；選單「語言」或命令列 `--lang en`、`--lang zh` 可以換。
-- 可以接 AI agent：有命令列 JSON 輸出，也能當 MCP 伺服器，讓 Claude Code、Codex、Claude Desktop 這類 AI 直接呼叫。
+- 可以連接 AI agent：有命令列 JSON 輸出，也能當 MCP 伺服器，讓 Claude Code、Codex、Claude Desktop 這類 AI 直接呼叫。
 
 由元新電腦 Yuanxintec 製作。原本是門市維修自用的工具，整理後開放原始碼。
 
@@ -40,14 +40,14 @@ Windows 程式打不開，跳出 0xc000007b、「找不到 xxx.dll」或「不�
 - 只把有問題的挑出來，用白話寫「會怎樣」和「怎麼修」，連該裝哪個 Visual C++ 套件、該驗證哪個 Steam 遊戲都寫好。
 - 可以直接從 Steam 遊戲庫選遊戲，一次查整個遊戲資料夾。
 - 只讀檔案，不執行那支程式、不改任何東西，在客人的電腦上用比較放心。
-- 支援 MCP（Model Context Protocol，讓 AI 直接使用工具的開放標準）：Claude、Codex 這類 AI 助手可以自己叫對號檢查，再用白話告訴客人缺什麼、怎麼補；視窗裡「說明 → 接 AI 助手」按一下「接上」就設定好。
+- 支援 MCP（Model Context Protocol，讓 AI 直接使用工具的開放標準）：Claude、Codex 這類 AI 助手可以自己叫對號檢查，再用白話告訴客人缺什麼、怎麼補；視窗裡「說明 → 連接 AI 助手」按一下「連接」就設定好。
 - 中文、英文介面。
 
 程式碼是我們自己寫的，沒有使用 Dependencies 或 Process Hacker 的任何原始碼，所以能用 MIT 授權開放給大家用。
 
 ![對號 Dll-match：32 位元的遊戲資料夾裡放了一份 64 位元的 d3dx9_43.dll，造成 0xc000007b](docs/screenshots/zh-wrong-bitness.png)
 
-左邊是「誰要用誰」，右邊是全部 DLL（紅色＝位元不合或壞了、橘色＝找不到），下面寫「會怎樣」和「怎麼修」。點 Steam 遊戲缺的 DLL，會直接給驗證遊戲檔案的步驟：
+左邊的樹狀圖列出哪個檔案需要哪個 DLL，右邊是全部 DLL（紅色＝位元不合或檔案損毀、橘色＝找不到），下面寫「會怎樣」和「怎麼修」。點 Steam 遊戲缺的 DLL，會直接給驗證遊戲檔案的步驟：
 
 ![對號 Dll-match：Steam 遊戲缺 steam_api.dll 時的補法](docs/screenshots/zh-steam-missing.png)
 
@@ -55,7 +55,7 @@ Windows 程式打不開，跳出 0xc000007b、「找不到 xxx.dll」或「不�
 
 ## 下載
 
-到 [Releases](../../releases/latest) 下載 `dll-match-1.0.0-windows-x64.zip`，解壓縮後直接執行 `dll-match.exe`，不用安裝，也不用系統管理員權限。需要 64 位元的 Windows 10 或 11。
+到 [Releases](../../releases/latest) 下載 `dll-match-1.0.1-windows-x64.zip`，解壓縮後直接執行 `dll-match.exe`，不用安裝，也不用系統管理員權限。需要 64 位元的 Windows 10 或 11。
 
 這個 exe 沒有數位簽章，第一次執行時 Windows 可能跳出「Windows 已保護您的電腦」，按「其他資訊」再按「仍要執行」就可以。
 
@@ -63,10 +63,10 @@ Windows 程式打不開，跳出 0xc000007b、「找不到 xxx.dll」或「不�
 
 1. 執行 `dll-match.exe`。
 2. 按「選擇程式…」（或選單「檔案 → 選擇程式」、Ctrl+O）選那支打不開的 .exe，或從檔案總管把它拖進視窗。
-3. 左邊是「誰要用誰」的樹狀，右邊是全部 DLL 的清單：紅色是位元不合或檔案壞了，橘色是找不到，有問題的排在最上面。
-4. 點一下有問題的那個，下面會寫「會怎樣」和「怎麼修」，還有它在哪裡、誰要用它、檔案裡寫的公司和產品名稱。
+3. 左邊的樹狀圖列出哪個檔案需要哪個 DLL，右邊是全部 DLL 的清單：紅色是位元不合或檔案損毀，橘色是找不到，有問題的排在最上面。
+4. 點一下有問題的那個，下面會寫「會怎樣」和「怎麼修」，還有需要它的檔案、檔案位置、檔案資訊（公司和產品名稱）。
 
-查完不會自動存檔。要留下來就按「存結果…」（Ctrl+S），存成文字檔，旁邊多一份同名的 JSON，可以拿給技術人員或 AI 看；從 Steam 選的遊戲會有好幾份，都存在你選的資料夾。
+檢查完不會自動存檔。需要保留請按「儲存結果…」（Ctrl+S），存成文字檔，旁邊多一份同名的 JSON，可以拿給技術人員或 AI 看；從 Steam 選的遊戲會有好幾份，都存在你選的資料夾。
 
 把程式直接拖到 `dll-match.exe` 的圖示上也可以，會開視窗並直接檢查那支。
 
@@ -74,7 +74,7 @@ Steam 的遊戲：按「從 Steam 選…」（或選單「檔案 → 從 Steam �
 
 ## 不用了怎麼收尾
 
-對號不用安裝，也不寫登錄檔。視窗查完不留檔案，只有按「存結果…」才會存到你選的地方。不用了：接過 AI 助手的話，先在「說明 → 接 AI 助手」按「拿掉」，再把對號的資料夾刪掉就好。接過 Claude Desktop 或 Codex 的話，它們的設定資料夾裡會留一份 `.dll-match.bak`（對號第一次改之前的原樣），確認都正常就可以刪。命令列 `--check` 的結果存在本工具旁的 `dll-match-results`，可以直接刪。
+對號不用安裝，也不寫登錄檔。視窗查完不留檔案，只有按「儲存結果…」才會存到你選的地方。不用了：連接過 AI 助手的話，先在「說明 → 連接 AI 助手」按「移除」，再把對號的資料夾刪掉就好。連接過 Claude Desktop 或 Codex 的話，它們的設定資料夾裡會留一份 `.dll-match.bak`（對號第一次改之前的原樣），確認都正常就可以刪。命令列 `--check` 的結果存在本工具旁的 `dll-match-results`，可以直接刪。
 
 ## 它會查什麼
 
@@ -93,7 +93,7 @@ Steam 的遊戲：按「從 Steam 選…」（或選單「檔案 → 從 Steam �
 dll-match.exe --check <程式> [--windows <磁碟或 Windows 資料夾>] [--out <資料夾>]
 ```
 
-不開視窗，印一行 JSON，結果存到 `--out`（預設本工具旁的 `dll-match-results`）。結束碼：0 沒找到問題、1 有問題、2 沒做完（檢查不了、存不了檔，或看不到程式要哪些 DLL）。
+不開視窗，印一行 JSON，結果存到 `--out`（預設本工具旁的 `dll-match-results`）。結束碼：0 沒找到問題、1 有問題、2 未完成（無法檢查、無法存檔，或看不到程式需要哪些 DLL）。
 
 ```
 dll-match.exe --list-steam
@@ -104,16 +104,16 @@ dll-match.exe --check-steam <遊戲名稱或 appid> [--out <資料夾>]
 
 `--windows` 用來對照另一個 Windows，例如接在這台的另一顆硬碟（`--windows E:`）。`--lang en` 或 `--lang zh` 指定說明文字的語言。
 
-## 接 AI agent（MCP）
+## 連接 AI agent（MCP）
 
-視窗裡的「說明 → 接 AI 助手」會自動找這台有沒有裝 Claude Desktop、Claude Code、Codex，有裝的按「接上」就設定好，按「拿掉」就移除。第一次改 Claude Desktop 或 Codex 的設定檔之前，會在同一個資料夾留一份原樣（原檔名加 `.dll-match.bak`，之後不覆蓋）；Claude Code 是用它自己的 `claude mcp` 指令改。設定檔讀不懂（不是 UTF-8、格式壞掉、有認不出的寫法）就不動它。Claude Desktop 要先完全結束才能接上或拿掉（它開著時會把設定蓋回去）；Claude Code、Codex 接好後重開就能用。Claude Desktop 商店版的設定檔不在官方文件寫的 `%APPDATA%\Claude\`，而在 `%LOCALAPPDATA%\Claude-Data\` 底下，兩個位置都會找。要自己設定的人看下面，或按視窗裡的「進階：手動設定…」。
+視窗裡的「說明 → 連接 AI 助手」會自動找這台有沒有裝 Claude Desktop、Claude Code、Codex，有裝的按「連接」就設定好，按「移除」就取消連接。第一次改 Claude Desktop 或 Codex 的設定檔之前，會在同一個資料夾留一份原樣（原檔名加 `.dll-match.bak`，之後不覆蓋）；Claude Code 是用它自己的 `claude mcp` 指令改。設定檔讀不懂（不是 UTF-8、格式壞掉、有認不出的寫法）就不動它。Claude Desktop 要先完全結束才能連接或移除（執行中修改，它可能會覆寫這次的設定）；Claude Code、Codex 連接後重新啟動就能用。Claude Desktop 商店版的設定檔不在官方文件寫的 `%APPDATA%\Claude\`，而在 `%LOCALAPPDATA%\Claude-Data\` 底下，兩個位置都會找。要自己設定的人看下面，或按視窗裡的「進階：手動設定…」。
 
 `dll-match.exe --mcp` 會以 MCP 伺服器（stdio）執行，提供三個唯讀工具：
 
 - `check_program`：查一支程式。參數 `path`（必填，完整路徑）、`windows`（選填，同命令列的 `--windows`）。
 - `list_steam_games`：列出這台裝的 Steam 遊戲（appid、名稱、資料夾）。
 - `check_steam_game`：參數 `game`（遊戲名稱的一部分或 appid），查那個遊戲資料夾裡的全部程式。回傳 `game`、`programs_checked`、`programs_with_problems`、`programs[]`（每支：`program`、`machine_text`、`problem_count`、`imports_empty`，有問題才有 `problems`、`minor`）、`not_checked`（整批一份）；太長時多一個 `truncated` 說明沒列出的支數。
-- `check_program` 回傳：跟存檔同格式的 JSON，但 `dlls` 只列有問題的（和 VC++ 2005／2008 這類沒辦法確認的），正常的只給個數（`dlls_not_listed`），以免 AI 的對話被上百行正常 DLL 塞滿。
+- `check_program` 回傳：跟存檔同格式的 JSON，但 `dlls` 只列有問題的（和 VC++ 2005／2008 這類無法確認的），正常的只給個數（`dlls_not_listed`），以免 AI 的對話被上百行正常 DLL 塞滿。
 - 支援新版 MCP（2026-07-28，`server/discover`）和舊版（2025-11-25 以前的 `initialize` 握手）。
 
 Claude Code：
@@ -130,7 +130,7 @@ Codex（OpenAI；命令列和 VS Code 擴充共用設定）：
 codex mcp add dll-match -- "C:\Tools\dll-match\dll-match.exe" --mcp
 ```
 
-PowerShell 一樣要寫成 `'--'`。或是改成在 `%USERPROFILE%\.codex\config.toml`（官方文件寫作 `~/.codex/config.toml`）的最後面加入下面這段；跟上面的指令二選一，兩個都做會重複、Codex 讀不了設定：
+PowerShell 一樣要寫成 `'--'`。或是改成在 `%USERPROFILE%\.codex\config.toml`（官方文件寫作 `~/.codex/config.toml`）的最後面加入下面這段；跟上面的指令二選一，兩個都做會重複、Codex 會無法讀取設定：
 
 ```toml
 [mcp_servers.dll-match]
@@ -239,7 +239,7 @@ The left side shows which file needs which DLL; the right side lists every DLL (
 
 ### Download
 
-Get `dll-match-1.0.0-windows-x64.zip` from [Releases](../../releases/latest), unzip it and run `dll-match.exe`. No installation and no administrator rights needed. Requires 64-bit Windows 10 or 11.
+Get `dll-match-1.0.1-windows-x64.zip` from [Releases](../../releases/latest), unzip it and run `dll-match.exe`. No installation and no administrator rights needed. Requires 64-bit Windows 10 or 11.
 
 The exe is not code-signed, so on first run Windows may show "Windows protected your PC". Click "More info", then "Run anyway".
 

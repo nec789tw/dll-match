@@ -139,7 +139,7 @@ const MAX_PROGRAMS: usize = 30;
 /// 找剛好一個遊戲；找不到、好幾個符合、這台沒有 Steam 都回給人看的一句話（視窗、命令列、MCP 共用）
 pub fn find_one(games: &[SteamGame], q: &str) -> Result<SteamGame, String> {
     if games.is_empty() {
-        return Err(crate::L!("這台找不到 Steam 的遊戲庫（沒裝 Steam，或在 WinPE 裡）", "No Steam library found on this PC (Steam isn't installed, or this is WinPE)"));
+        return Err(crate::L!("這台找不到 Steam 的遊戲庫（未安裝 Steam，或在 WinPE 裡）", "No Steam library found on this PC (Steam isn't installed, or this is WinPE)"));
     }
     match find_game(games, q).as_slice() {
         [g] => Ok((*g).clone()),

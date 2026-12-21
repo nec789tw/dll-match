@@ -116,7 +116,7 @@ fn tool() -> Value {
     json!({
         "name": TOOL,
         "title": L!("對號：查程式缺哪個 DLL", "Dll-match: check a program's DLLs"),
-        "description": L!("讀一支 Windows 程式（.exe 或 .dll）的匯入表，照 Windows 找 DLL 的順序一個個找，回報找不到的、32／64 位元對不上的（0xc000007b）、檔案壞了的 DLL，以及各自怎麼補（例如該裝哪個 Visual C++ 可轉散發套件）。只讀檔案標頭，不執行那支程式、不載入 DLL、不改任何東西。回傳 JSON：problems（照嚴重度排，有 code 和說明）、minor（延遲載入，用到那個功能才會出錯）、dlls（只列有問題的和沒辦法確認的，正常的只給個數 dlls_not_listed）、not_checked（這個檢查看不到的範圍）。",
+        "description": L!("讀一支 Windows 程式（.exe 或 .dll）的匯入表，照 Windows 找 DLL 的順序一個個找，回報找不到的、32／64 位元對不上的（0xc000007b）、檔案損毀的 DLL，以及各自怎麼補（例如該裝哪個 Visual C++ 可轉散發套件）。只讀檔案標頭，不執行那支程式、不載入 DLL、不改任何東西。回傳 JSON：problems（照嚴重度排，有 code 和說明）、minor（延遲載入，用到那個功能才會出錯）、dlls（只列有問題的和無法確認的，正常的只給個數 dlls_not_listed）、not_checked（這個檢查看不到的範圍）。",
                           "Reads a Windows program's (.exe or .dll) import tables, looks up every DLL in Windows' search order, and reports DLLs that are missing, 32/64-bit mismatched (0xc000007b) or damaged, with how to fix each (e.g. which Visual C++ Redistributable to install). Read-only: it reads file headers only; the program is not run, no DLL is loaded, nothing is changed. Returns JSON: problems (by severity, with code and text), minor (delay-loaded; fails only when that feature is used), dlls (only DLLs with problems or that couldn't be verified; healthy ones are only counted in dlls_not_listed), not_checked (what this check can't see)."),
         "inputSchema": {
             "type": "object",
@@ -151,7 +151,7 @@ fn check_steam_tool() -> Value {
     json!({
         "name": CHECK_STEAM,
         "title": L!("查一個 Steam 遊戲", "Check a Steam game"),
-        "description": L!("用遊戲名稱（或 appid）找到這台的 Steam 遊戲，把它資料夾裡的程式（.exe）全部查一遍，回報哪支缺 DLL、位元不合、壞檔，各自怎麼補。有問題的程式給完整結果，沒問題的只給一行摘要。只讀檔案，不執行遊戲。",
+        "description": L!("用遊戲名稱（或 appid）找到這台的 Steam 遊戲，把它資料夾裡的程式（.exe）全部查一遍，回報哪支缺 DLL、位元不合、檔案損毀，各自怎麼補。有問題的程式給完整結果，沒問題的只給一行摘要。只讀檔案，不執行遊戲。",
                           "Finds an installed Steam game by name (or appid) and checks every program (.exe) in its folder for missing, 32/64-bit mismatched or damaged DLLs, with fixes. Programs with problems get full results; the rest get a one-line summary. Read-only: the game is not run."),
         "inputSchema": {
             "type": "object",
@@ -175,7 +175,7 @@ fn list_steam() -> Value {
     let games = crate::steam::steam_games();
     let mut v = json!({ "count": games.len(), "games": games.iter().map(game_json).collect::<Vec<_>>() });
     if games.is_empty() {
-        v["note"] = json!(L!("這台找不到 Steam 的遊戲庫（沒裝 Steam，或在 WinPE 裡）", "No Steam library found on this PC (Steam isn't installed, or this is WinPE)"));
+        v["note"] = json!(L!("這台找不到 Steam 的遊戲庫（未安裝 Steam，或在 WinPE 裡）", "No Steam library found on this PC (Steam isn't installed, or this is WinPE)"));
     }
     ok_result(v)
 }

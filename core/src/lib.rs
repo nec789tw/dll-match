@@ -69,7 +69,7 @@ pub mod mcp;
 pub mod gui;
 /// Steam 遊戲庫：用遊戲名稱選，不用自己找 exe
 pub mod steam;
-/// 一鍵把對號接到 Claude Desktop、Claude Code、Codex（「接 AI 助手」視窗用）
+/// 一鍵把對號接到 Claude Desktop、Claude Code、Codex（「連接 AI 助手」視窗用）
 pub mod connect;
 
 pub fn w(s: &str) -> Vec<u16> {
@@ -109,7 +109,7 @@ fn u64a(b: &[u8], o: usize) -> u64 {
     b.get(o..o + 8).map_or(0, |x| u64::from_le_bytes(x.try_into().unwrap()))
 }
 
-/// 開檔失敗（權限、被鎖住、路徑不見）的訊息前面加這個記號：跟「檔案壞了」分開，不叫人重裝
+/// 開檔失敗（權限、被鎖住、路徑不見）的訊息前面加這個記號：跟「檔案損毀」分開，不叫人重裝
 pub const CANT_OPEN: &str = "\u{1}";
 
 /// 去掉 CANT_OPEN 記號，給人看
@@ -124,8 +124,8 @@ struct Rd {
 
 impl Rd {
     fn open(p: &Path) -> Result<Rd, String> {
-        let f = File::open(p).map_err(|e| format!("{CANT_OPEN}{}", L!("讀不到檔案：{}", "can't open the file: {}", e)))?;
-        let len = f.metadata().map_err(|e| format!("{CANT_OPEN}{}", L!("讀不到檔案：{}", "can't open the file: {}", e)))?.len();
+        let f = File::open(p).map_err(|e| format!("{CANT_OPEN}{}", L!("無法讀取檔案：{}", "can't open the file: {}", e)))?;
+        let len = f.metadata().map_err(|e| format!("{CANT_OPEN}{}", L!("無法讀取檔案：{}", "can't open the file: {}", e)))?.len();
         Ok(Rd { f, len })
     }
 
@@ -178,9 +178,9 @@ struct Layout {
 
 impl Layout {
     fn read(r: &mut Rd) -> Result<Layout, String> {
-        let bad = || L!("不是 Windows 程式或 DLL（檔案壞了、下載不完整，或根本是別種檔案）",
+        let bad = || L!("不是 Windows 程式或 DLL（檔案損毀、下載不完整，或根本是別種檔案）",
                         "not a Windows program or DLL (damaged, incomplete download, or a different kind of file)");
-        let broken = || L!("標頭不完整（檔案壞了）", "incomplete header (the file is damaged)");
+        let broken = || L!("標頭不完整（檔案損毀）", "incomplete header (the file is damaged)");
         let dos = r.at(0, 64).ok_or_else(bad)?;
         if &dos[..2] != b"MZ" {
             return Err(bad());
@@ -188,7 +188,7 @@ impl Layout {
         let pe = u32a(&dos, 0x3c) as u64;
         let hdr = r.at(pe, 24).ok_or_else(bad)?;
         if &hdr[..4] != b"PE\0\0" {
-            return Err(L!("不是 32／64 位元的 Windows 程式（可能是 DOS、16 位元的老程式，或檔案壞了）",
+            return Err(L!("不是 32／64 位元的 Windows 程式（可能是 DOS、16 位元的老程式，或檔案損毀）",
                           "not a 32/64-bit Windows program (maybe an old DOS or 16-bit program, or the file is damaged)"));
         }
         let machine = u16a(&hdr, 4);
@@ -198,7 +198,7 @@ impl Layout {
         let pe32p = match u16a(&opt, 0) {
             0x10b => false,
             0x20b => true,
-            _ => return Err(L!("標頭格式不認得（檔案壞了）", "unknown header format (the file is damaged)")),
+            _ => return Err(L!("標頭格式不認得（檔案損毀）", "unknown header format (the file is damaged)")),
         };
         let at = if pe32p { 112 } else { 96 }; // 資料目錄從這裡開始；前 4 個 byte 是目錄個數
         if opt.len() < at {
@@ -206,7 +206,7 @@ impl Layout {
         }
         let ndir = (u32a(&opt, at - 4) as usize).min(16);
         let secs = r.at(pe + 24 + opt_size as u64, nsec * 40)
-            .ok_or_else(|| L!("區段表不完整（檔案壞了）", "incomplete section table (the file is damaged)"))?
+            .ok_or_else(|| L!("區段表不完整（檔案損毀）", "incomplete section table (the file is damaged)"))?
             .chunks(40).map(|s| (u32a(s, 12) as u64, u32a(s, 8) as u64, u32a(s, 16) as u64, u32a(s, 20) as u64)).collect();
         Ok(Layout {
             machine,
@@ -246,11 +246,11 @@ pub fn read_pe(p: &Path) -> Result<PeInfo, String> {
     // 每一筆都用 RVA 換位置（表的結尾落在區段沒存進檔案的部分時，不會讀到別的區段）
     if pe.dir(1) != 0 {
         match pe.off(pe.dir(1)) {
-            None => info.warn = L!("匯入表的位置不對（檔案壞了）", "the import table is in the wrong place (the file is damaged)"),
+            None => info.warn = L!("匯入表的位置不對（檔案損毀）", "the import table is in the wrong place (the file is damaged)"),
             Some(_) => {
                 for i in 0..4096u32 {
                     let Some(d) = pe.off(pe.dir(1).wrapping_add(i * 20)).and_then(|o| r.at(o, 20)) else {
-                        info.warn = L!("匯入表讀到一半斷了（檔案壞了或不完整）", "the import table ends early (the file is damaged or incomplete)");
+                        info.warn = L!("匯入表讀到一半斷了（檔案損毀或不完整）", "the import table ends early (the file is damaged or incomplete)");
                         break;
                     };
                     let name = u32a(&d, 12);
@@ -259,7 +259,7 @@ pub fn read_pe(p: &Path) -> Result<PeInfo, String> {
                     }
                     match pe.off(name).and_then(|o| r.name(o)) {
                         Some(n) => push_unique(&mut info.imports, n),
-                        None => info.warn = L!("匯入表有一筆 DLL 名稱讀不到（檔案壞了）", "a DLL name in the import table can't be read (the file is damaged)"),
+                        None => info.warn = L!("匯入表有一筆 DLL 名稱無法讀取（檔案損毀）", "a DLL name in the import table can't be read (the file is damaged)"),
                     }
                 }
             }
@@ -269,11 +269,11 @@ pub fn read_pe(p: &Path) -> Result<PeInfo, String> {
     // 屬性第 0 位是 0：VC6 時代的舊格式，欄位放的是位址（VA）不是 RVA，要減掉載入位址
     if pe.dir(13) != 0 {
         match pe.off(pe.dir(13)) {
-            None => info.warn = L!("延遲載入表的位置不對（檔案壞了）", "the delay-load table is in the wrong place (the file is damaged)"),
+            None => info.warn = L!("延遲載入表的位置不對（檔案損毀）", "the delay-load table is in the wrong place (the file is damaged)"),
             Some(_) => {
                 for i in 0..4096u32 {
                     let Some(d) = pe.off(pe.dir(13).wrapping_add(i * 32)).and_then(|o| r.at(o, 32)) else {
-                        info.warn = L!("延遲載入表讀到一半斷了（檔案壞了或不完整）", "the delay-load table ends early (the file is damaged or incomplete)");
+                        info.warn = L!("延遲載入表讀到一半斷了（檔案損毀或不完整）", "the delay-load table ends early (the file is damaged or incomplete)");
                         break;
                     };
                     let (attrs, name) = (u32a(&d, 0), u32a(&d, 4));
@@ -283,7 +283,7 @@ pub fn read_pe(p: &Path) -> Result<PeInfo, String> {
                     let rva = if attrs & 1 == 1 { name } else { (name as u64).wrapping_sub(pe.image_base) as u32 };
                     match pe.off(rva).and_then(|o| r.name(o)) {
                         Some(n) => push_unique(&mut info.delay, n),
-                        None => info.warn = L!("延遲載入表有一筆 DLL 名稱讀不到（檔案壞了）", "a DLL name in the delay-load table can't be read (the file is damaged)"),
+                        None => info.warn = L!("延遲載入表有一筆 DLL 名稱無法讀取（檔案損毀）", "a DLL name in the delay-load table can't be read (the file is damaged)"),
                     }
                 }
             }
@@ -702,13 +702,13 @@ pub fn check(exe: &Path, ctx: &Ctx) -> Report {
         Ok(i) => i,
         Err(e) if e.starts_with(CANT_OPEN) => {
             rep.exe_err = clean(&e).to_string();
-            rep.problems.push(("PROGRAM_UNREADABLE".into(), L!("{} 讀不到（{}）：多半是權限不夠或檔案被鎖住，不代表程式壞了。可以對本工具按右鍵「以系統管理員身分執行」再試。",
+            rep.problems.push(("PROGRAM_UNREADABLE".into(), L!("{} 無法讀取（{}）：多半是權限不夠或檔案被鎖住，不代表程式損毀。可以對本工具按右鍵「以系統管理員身分執行」再試。",
                                                               "Can't read {} ({}): usually missing permission or a locked file, not a broken program. Try right-click → \"Run as administrator\" on this tool.", me, clean(&e))));
             return rep;
         }
         Err(e) => {
             rep.exe_err = e.clone();
-            rep.problems.push(("PROGRAM_BAD".into(), L!("{} 本身讀不了：{}。重新安裝那個軟體（或重新下載）。", "{} itself can't be read: {}. Reinstall (or re-download) that software.", me, e)));
+            rep.problems.push(("PROGRAM_BAD".into(), L!("{} 的檔案格式無法辨識：{}。重新安裝那個軟體（或重新下載）。", "{} itself can't be read: {}. Reinstall (or re-download) that software.", me, e)));
             return rep;
         }
     };
@@ -861,12 +861,12 @@ pub fn check(exe: &Path, ctx: &Ctx) -> Report {
         }
         let mut extra = vec![];
         if let Some(v) = &own {
-            extra.push(L!("這份檔案寫的是：{}", "This file says it is: {}", v.who()));
+            extra.push(L!("這份檔案的資訊：{}", "This file says it is: {}", v.who()));
         }
         let system_part = driver_part(&h.name.to_lowercase()) && h.place != "app"; // 遊戲資料夾裡那份壞了還是要驗證遊戲
         let by_path = if h.by.eq_ignore_ascii_case(&me) { Some(exe.display().to_string()) } else { paths.get(&h.by.to_lowercase()).cloned() };
         if let Some(v) = by_path.and_then(|p| version_info(Path::new(&p))).filter(|v| !v.microsoft() && !system_part) {
-            extra.push(L!("要它的 {} 是 {}：重新安裝或修復這個軟體", "{}, which needs it, is {}: reinstall or repair that software", h.by, v.who()));
+            extra.push(L!("需要它的 {} 是 {}：重新安裝或修復這個軟體", "{}, which needs it, is {}: reinstall or repair that software", h.by, v.who()));
         }
         match if system_part { "" } else { store } {
             // https://help.steampowered.com/en/faqs/view/0C48-FCBD-DA71-93EB
@@ -885,7 +885,7 @@ pub fn check(exe: &Path, ctx: &Ctx) -> Report {
         h.extra = extra.join(if is_zh() { "；" } else { ". " });
     }
 
-    // 問題清單：位元不合、檔案壞了（0xc000007b）→ 找不到（「找不到 xxx.dll」）→ 讀不到；延遲載入的另列
+    // 問題清單：位元不合、檔案損毀（0xc000007b）→ 找不到（「找不到 xxx.dll」）→ 讀不到；延遲載入的另列
     for h in rep.hits.iter_mut() {
         let at = if h.place.is_empty() { String::new() } else { L!("（在{}：{}）", " (in {}: {})", place_name(h.place), h.path) };
         let fix_bad = if in_windows(h.place) {
@@ -895,22 +895,22 @@ pub fn check(exe: &Path, ctx: &Ctx) -> Report {
             L!("重新安裝那個軟體", "Reinstall that software")
         };
         let (code, text) = match h.status {
-            "wrong_arch" => ("DLL_WRONG_ARCH", L!("{}{} 是 {}，但程式是 {}：Windows 會跳 0xc000007b、程式開不起來。{}（{} 要用）",
+            "wrong_arch" => ("DLL_WRONG_ARCH", L!("{}{} 是 {}，但程式是 {}：Windows 會跳 0xc000007b、程式開不起來。{}（{} 需要它）",
                                                   "{}{} is {}, but the program is {}: Windows shows 0xc000007b and the program won't start. {} (needed by {})",
                                                   h.name, at, arch_name(h.machine), arch_name(m), h.note, h.by)),
-            "bad_file" => ("DLL_BAD_FILE", L!("{} 檔案壞了或不是 DLL{}：{}。常見是下載不完整、被防毒軟體清掉一半；會跳 0xc000007b 或「不是有效的應用程式」。{}（{} 要用）",
+            "bad_file" => ("DLL_BAD_FILE", L!("{} 檔案損毀或不是 DLL{}：{}。常見是下載不完整、被防毒軟體清掉一半；會跳 0xc000007b 或「不是有效的應用程式」。{}（{} 需要它）",
                                               "{} is damaged or not a DLL{}: {}. Often an incomplete download or half-removed by antivirus; Windows shows 0xc000007b or \"not a valid application\". {} (needed by {})",
                                               h.name, at, h.note, fix_bad, h.by)),
-            "missing" => ("DLL_MISSING", L!("找不到 {}（{} 要用）：開程式會跳「找不到 {}」或 0xc0000135。{}",
+            "missing" => ("DLL_MISSING", L!("找不到 {}（{} 需要它）：開程式會跳「找不到 {}」或 0xc0000135。{}",
                                             "{} not found (needed by {}): the program shows \"{} was not found\" or 0xc0000135. {}",
                                             h.name, h.by, h.name,
                                             if !h.note.is_empty() { h.note.clone() } else if h.extra.is_empty() { L!("重新安裝那個軟體", "Reinstall that software") } else { String::new() })),
-            "unreadable" => ("DLL_UNREADABLE", L!("{} 讀不到{}：{}。多半是權限不夠或被防毒軟體鎖住，不代表壞了；沒辦法確認它的位元數（{} 要用）",
+            "unreadable" => ("DLL_UNREADABLE", L!("{} 無法讀取{}：{}。多半是權限不夠或被防毒軟體鎖住，不代表檔案損毀；無法確認它的位元數（{} 需要它）",
                                                   "Can't read {}{}: {}. Usually missing permission or locked by antivirus, not necessarily broken; its bitness couldn't be checked (needed by {})",
                                                   h.name, at, h.note, h.by)),
             _ => continue,
         };
-        // 多給的說明放最後（「檔案壞了」那句才不會把補法夾在中間）
+        // 多給的說明放最後（「檔案損毀」那句才不會把補法夾在中間）
         let sep = if text.ends_with('。') || text.ends_with(". ") { "" } else if is_zh() { "；" } else { ". " };
         let text = if h.extra.is_empty() { text } else { format!("{}{sep}{}", text.trim_end(), h.extra) };
         h.fix = text.clone();
@@ -999,10 +999,10 @@ impl Report {
         l.push(String::new());
         if self.problems.is_empty() && self.imports_empty() {
             l.push(if self.dotnet {
-                L!("沒查到：這是 .NET 程式，而且看不到它要哪些 DLL；要裝它需要的 .NET 執行環境，用到的 .NET 元件這裡查不到。",
+                L!("無法檢查：這是 .NET 程式，而且看不到它需要哪些 DLL；要裝它需要的 .NET 執行環境，用到的 .NET 元件這裡查不到。",
                    "Not checked: this is a .NET program and it doesn't show which DLLs it needs; it needs the right .NET runtime, and its .NET libraries can't be checked here.")
             } else {
-                L!("沒查到：這支程式看不到它要哪些 DLL（匯入表是空的：加殼保護，例如反作弊程式；或只放資源的 DLL），這裡沒辦法檢查。",
+                L!("無法檢查：看不到這支程式需要哪些 DLL（匯入表是空的：加殼保護，例如反作弊程式；或只放資源的 DLL）。",
                    "Not checked: this program doesn't show which DLLs it needs (its import table is empty: it's packed, such as anti-cheat software, or a resource-only DLL).")
             });
         } else if self.problems.is_empty() {
@@ -1042,8 +1042,8 @@ impl Report {
                 "ok" => L!("[正常]", "[OK]"),
                 "missing" => L!("[找不到]", "[MISSING]"),
                 "wrong_arch" => L!("[位元不合]", "[WRONG BITNESS]"),
-                "bad_file" => L!("[檔案壞了]", "[DAMAGED]"),
-                "unreadable" => L!("[讀不到]", "[UNREADABLE]"),
+                "bad_file" => L!("[檔案損毀]", "[DAMAGED]"),
+                "unreadable" => L!("[無法讀取]", "[UNREADABLE]"),
                 "sxs" => "[WinSxS]".into(),
                 _ => "[?]".into(),
             };
@@ -1057,11 +1057,11 @@ impl Report {
             l.push(s);
         }
         l.push(String::new());
-        l.push(L!("--- 沒檢查到的 ---", "--- Not checked ---"));
+        l.push(L!("--- 未檢查的項目 ---", "--- Not checked ---"));
         l.extend(self.not_checked().into_iter().map(|x| format!("・{x}")));
         l.push(String::new());
         l.push(L!("--- 常見錯誤碼 ---", "--- Common error codes ---"));
-        l.push(L!("・0xc000007b：程式和它要用的某個 DLL 一個是 32 位元、一個是 64 位元，或那個 DLL 檔壞了",
+        l.push(L!("・0xc000007b：程式和它要用的某個 DLL 一個是 32 位元、一個是 64 位元，或那個 DLL 檔案損毀",
                   "・0xc000007b: the program and one of its DLLs differ in bitness (32 vs 64), or that DLL is damaged"));
         l.push(L!("・「找不到 xxx.dll」、0xc0000135：缺 DLL", "・\"xxx.dll was not found\", 0xc0000135: a DLL is missing"));
         l.push(L!("・「找不到程序進入點」、0xc0000139：DLL 找得到但版本太舊（常見是 VC++ 執行庫或 Windows 沒更新），這個檢查看不出來，重裝對應的執行庫或更新 Windows",
@@ -1080,12 +1080,12 @@ pub fn result_name(rep: &Report) -> String {
     format!("{}_{stem}", if is_zh() { "對號" } else { "dll-match" })
 }
 
-/// 「存結果…」：文字檔存到使用者選的路徑，JSON 放旁邊同名（使用者在存檔對話框確認過才會蓋掉）
+/// 「儲存結果…」：文字檔存到使用者選的路徑，JSON 放旁邊同名（使用者在存檔對話框確認過才會蓋掉）
 pub fn save_as(rep: &Report, txt: &Path) -> Result<PathBuf, String> {
     let body = serde_json::to_string_pretty(&rep.json()).map_err(|e| e.to_string())?;
     let js = txt.with_extension("json");
-    fs::write(txt, rep.text()).map_err(|e| L!("寫不進 {}：{}", "can't write {}: {}", txt.display(), e))?;
-    fs::write(&js, body).map_err(|e| L!("寫不進 {}：{}", "can't write {}: {}", js.display(), e))?;
+    fs::write(txt, rep.text()).map_err(|e| L!("無法寫入 {}：{}", "can't write {}: {}", txt.display(), e))?;
+    fs::write(&js, body).map_err(|e| L!("無法寫入 {}：{}", "can't write {}: {}", js.display(), e))?;
     Ok(txt.to_path_buf())
 }
 
@@ -1095,12 +1095,12 @@ pub fn ask_save(owner: isize, name: &str, many: usize) -> Option<PathBuf> {
     for (i, c) in format!("{name}.txt").encode_utf16().take(1000).enumerate() {
         buf[i] = c;
     }
-    let filter: Vec<u16> = if is_zh() { "文字檔（*.txt，旁邊會多一份同名的 .json）\0*.txt\0\0" } else { "Text file (*.txt; a .json with the same name is saved next to it)\0*.txt\0\0" }
+    let filter: Vec<u16> = if is_zh() { "文字檔（*.txt，同資料夾另存一份同名的 .json）\0*.txt\0\0" } else { "Text file (*.txt; a .json with the same name is saved next to it)\0*.txt\0\0" }
         .encode_utf16().collect();
     let title = w(&if many > 1 {
-        L!("存結果（{} 份都會存在選的資料夾）", "Save results ({} reports go into the chosen folder)", many)
+        L!("儲存結果（{} 份都會存在選的資料夾）", "Save results ({} reports go into the chosen folder)", many)
     } else {
-        L!("存結果", "Save results")
+        L!("儲存結果", "Save results")
     });
     let ext = w("txt");
     let mut o: OPENFILENAMEW = unsafe { std::mem::zeroed() };
@@ -1125,7 +1125,7 @@ pub fn save(rep: &Report, dir: &Path) -> Result<PathBuf, String> {
     let base = result_name(rep);
     let body = serde_json::to_string_pretty(&rep.json()).map_err(|e| e.to_string())?;
     let new_file = |p: &Path| fs::OpenOptions::new().write(true).create_new(true).open(p); // 只建新檔：已經有就失敗，不會蓋掉
-    let cant = |p: &Path, e: std::io::Error| L!("寫不進 {}：{}", "can't write {}: {}", p.display(), e);
+    let cant = |p: &Path, e: std::io::Error| L!("無法寫入 {}：{}", "can't write {}: {}", p.display(), e);
     for k in 1..100 {
         let name = if k == 1 { base.clone() } else { format!("{base}-{k}") };
         let (js, tx) = (dir.join(format!("{name}.json")), dir.join(format!("{name}.txt")));
@@ -1302,7 +1302,7 @@ mod tests {
         let mut cut = fake_pe(X86, false, &["a.dll"], &[]);
         cut.truncate(0x150); // 區段表後面斷掉
         fs::write(&p, cut).unwrap();
-        assert!(read_pe(&p).is_err(), "標頭斷掉要說檔案壞了");
+        assert!(read_pe(&p).is_err(), "標頭斷掉要說檔案損毀");
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -1431,7 +1431,7 @@ mod tests {
         let exe = d.join("packed.exe");
         fs::write(&exe, fake_pe(X64, true, &[], &[])).unwrap();
         let rep = check(&exe, &Ctx::new(&win, false));
-        assert!(rep.imports_empty() && rep.summary().contains("沒查到"), "{}", rep.summary());
+        assert!(rep.imports_empty() && rep.summary().contains("無法檢查"), "{}", rep.summary());
         assert_eq!(rep.json()["program"]["imports_empty"], true);
         assert!(hint("mfplat.dll", X64).unwrap().contains("Media Feature Pack"));
         assert!(hint("d3d12.dll", X64).unwrap().contains("Windows 10"));
